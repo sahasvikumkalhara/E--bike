@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>E‑Bike Controller UI</title>
+<style>
+  :root{
+    --bg1:#0e0f1a; --bg2:#14172a; --card:#1a1e36;
+    --accent:#6ee7ff; --accent2:#a78bfa; --accent3:#34d399; --warn:#f59e0b; --danger:#ef4444;
+    --text:#e8eaf7; --muted:#9aa3c7; --glass:rgba(255,255,255,0.06);
+    --shadow: 0 10px 25px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.05);
+    --radius:18px;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial;
+    color:var(--text);
+    background: radial-gradient(1200px 800px at 10% 0%, #171a33 0, transparent 60%),
+                radial-gradient(1000px 700px at 100% 0%, #1b1942 0, transparent 60%),
+                linear-gradient(180deg, var(--bg1), var(--bg2));
+    min-height:100svh;
+  }
+  .wrap{max-width:1200px; margin:0 auto; padding:18px;}
+  header{
+    display:flex; align-items:center; gap:12px; justify-content:space-between; margin:10px 0 18px;
+  }
+  .brand{display:flex; gap:12px; align-items:center}
+  .logo{
+    width:44px; height:44px; border-radius:12px;
+    background: conic-gradient(from 0deg, var(--accent), var(--accent2), var(--accent3), var(--accent));
+    box-shadow: var(--shadow);
+  }
+  .title{font-weight:700; letter-spacing:.4px}
+  .ip{
+    padding:8px 12px; border-radius:12px; background:var(--glass); color:var(--muted);
+    backdrop-filter: blur(8px); border:1px solid rgba(255,255,255,.06);
+  }
+
+  .grid{
+    display:grid; gap:16px;
+    grid-template-columns: repeat(12, 1fr);
+  }
+  .card{
+    background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));
+    border:1px solid rgba(255,255,255,.08);
+    border-radius: var(--radius); padding:16px; box-shadow: var(--shadow);
+    backdrop-filter: blur(8px);
+  }
+  .span-4{grid-column: span 4}
+  .span-6{grid-column: span 6}
+  .span-8{grid-column: span 8}
+  .span-12{grid-column: span 12}
+
+  @media (max-width: 980px){
+    .span-8,.span-6,.span-4{grid-column: span 12}
+  }
+
+  .sub{color:var(--muted); font-size:.9rem}
+  .row{display:flex; gap:12px; align-items:center; flex-wrap:wrap}
+  .tag{padding:4px 10px; border-radius:999px; font-size:.8rem; color:#0a1022;
+    background:linear-gradient(135deg, var(--accent), var(--accent2));
+    box-shadow: 0 4px 16px rgba(103,232,249,.25);
+  }
+  .tag.warn{background: linear-gradient(135deg, var(--warn), #fca5a5)}
+  .tag.good{background: linear-gradient(135deg, var(--accent3), #86efac)}
+
+  /* Speedometer */
+  .dial{
+    position:relative; width:100%; aspect-ratio: 2/1; display:grid; place-items:center;
+  }
+  .dial svg{width:100%; height:auto; overflow:visible}
+  /* keep a soft glow on the needle polygon */
+  #needle { filter: drop-shadow(0 4px 8px rgba(0,0,0,.6)); }
+  /* smooth rotation when we update transform via attribute */
+  #needleGroup { transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+
+  .big{font-size:2.4rem; font-weight:800}
+  .meter{
+    height:10px; width:100%; border-radius:999px; background:rgba(255,255,255,.08); overflow:hidden;
+    border:1px solid rgba(255,255,255,.08);
+  }
+  .meter > i{display:block; height:100%; width:0%; transition: width .3s ease;
+    background: linear-gradient(90deg, #22d3ee, #a78bfa, #34d399);
+    box-shadow: inset 0 0 12px rgba(0,0,0,.3);
+  }
+
+  /* Controls */
+  .control{
+    display:flex; gap:12px; align-items:center; justify-content:space-between; padding:10px 0;
+    border-bottom:1px dashed rgba(255,255,255,.08);
+  }
+  .control:last-child{border-bottom:0}
+  .switch{
+    position:relative; width:66px; height:34px; border-radius:999px; cursor:pointer;
+    background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.15);
+  }
+  .switch i{
+    position:absolute; top:3px; left:3px; width:28px; height:28px; border-radius:50%;
+    background: radial-gradient(circle at 30% 30%, #fff, #c7eaff);
+    transition: left .25s ease, background .25s ease;
+    box-shadow: 0 6px 16px rgba(0,0,0,.35);
+  }
+  .switch.active{background: linear-gradient(90deg, #34d39933, #34d39922)}
+  .switch.active i{left:35px; background: radial-gradient(circle at 30% 30%, #b9ffd0, #63e6a5)}
+  .btn{
+    border:1px solid rgba(255,255,255,.1);
+    background: linear-gradient(135deg, rgba(255,255,255,.08), rgba(255,255,255,.04));
+    padding:10px 14px; border-radius:12px; color:var(--text); cursor:pointer; font-weight:600;
+    transition: transform .06s ease, box-shadow .2s ease;
+  }
+  .btn:hover{transform: translateY(-1px)}
+  .btn.primary{background: linear-gradient(135deg, #22d3ee44, #a78bfa44)}
+  .btn.ghost{background: transparent}
+  .btn.danger{background: linear-gradient(135deg, #ef444426, #f59e0b26); border-color:#ef444433}
+
+  .range{width:100%}
+  input[type=range]{
+    -webkit-appearance:none; width:100%; height:10px; border-radius:999px; background:rgba(255,255,255,.1);
+    outline: none; border:1px solid rgba(255,255,255,.12);
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:22px; height:22px; border-radius:50%;
+    background: conic-gradient(from 0deg, var(--accent), var(--accent2), var(--accent3));
+    cursor:pointer; border:2px solid rgba(255,255,255,.85); box-shadow: 0 6px 16px rgba(0,0,0,.4);
+  }
+
+  .pillset{display:flex; gap:8px; flex-wrap:wrap}
+  .pill{
+    padding:8px 12px; border-radius:999px; border:1px solid rgba(255,255,255,.12); cursor:pointer; font-weight:600;
+    background: linear-gradient(135deg, rgba(255,255,255,.06), rgba(255,255,255,.02));
+  }
+  .pill.active{border-color:transparent; background: linear-gradient(135deg, #22d3ee44, #a78bfa44)}
+
+  .kv{display:grid; grid-template-columns: 1fr auto; gap:8px; padding:6px 0}
+  .dim{color:var(--muted)}
+  .footer{opacity:.7; font-size:.9rem; margin-top:8px}
+  canvas{width:100%; height:120px; display:block}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo"></div>
+      <div>
+        <div class="title">E‑Bike Control Panel</div>
+        <div class="sub">Hub Motor • Sine‑wave Controller • UI‑only (demo)</div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="ip">Default AP IP: <b id="ip">192.168.4.1</b></div>
+      <span class="tag good" id="statusTag">UI Only</span>
+    </div>
+  </header>
+
+  <section class="grid">
+    <!-- Speed + Battery -->
+    <div class="card span-8">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <div class="sub">Current Speed</div>
+          <div class="big"><span id="spd">0.0</span> <small style="font-weight:700; color:var(--muted)">km/h</small></div>
+        </div>
+        <div>
+          <div class="sub">Battery</div>
+          <div class="meter" title="Battery SoC">
+            <i id="batFill" style="width:55%"></i>
+          </div>
+          <div class="sub" style="margin-top:6px"><span id="batV">52.1</span> V • <span id="batPct">55</span>%</div>
+        </div>
+      </div>
+      <div class="dial" style="margin-top:8px">
+        <!-- Semi-circle dial -->
+        <svg viewBox="0 0 300 160" aria-hidden="true">
+          <defs>
+            <linearGradient id="grad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#22d3ee"/>
+              <stop offset="50%" stop-color="#a78bfa"/>
+              <stop offset="100%" stop-color="#34d399"/>
+            </linearGradient>
+          </defs>
+          <path d="M20 140 A130 130 0 0 1 280 140" fill="none" stroke="url(#grad)" stroke-width="14" opacity=".5"/>
+          <!-- Ticks -->
+          <g id="ticks"></g>
+          <!-- Needle GROUP: translate to dial center, rotate around it -->
+          <g id="needleGroup" transform="translate(150,140) rotate(-180)">
+            <polygon id="needle" points="-5,0 5,0 0,-115" fill="#e8eaf7"/>
+            <circle r="8" fill="#e8eaf7"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Quick Stats -->
+    <div class="card span-4">
+      <div class="row">
+        <span class="tag">Realtime</span>
+        <span class="tag">Demo</span>
+      </div>
+      <div class="kv"><span class="dim">Phase Current</span><b><span id="iph">14.3</span> A</b></div>
+      <div class="kv"><span class="dim">Controller Temp</span><b><span id="temp">38.4</span> °C</b></div>
+      <div class="kv"><span class="dim">Motor Temp</span><b><span id="mtemp">41.2</span> °C</b></div>
+      <div class="kv"><span class="dim">Odometer</span><b><span id="odo">1241.6</span> km</b></div>
+      <div class="kv"><span class="dim">Mode</span><b id="modeText">Normal</b></div>
+      <div class="footer">Values are simulated. Hook to your firmware later.</div>
+    </div>
+
+    <!-- Controls -->
+    <div class="card span-6">
+      <h3 style="margin:0 0 6px">Controls</h3>
+
+      <div class="control">
+        <div>
+          <div>Power / Key</div>
+          <div class="sub">Turns controller logic ON/OFF</div>
+        </div>
+        <div class="switch" id="swPower"><i></i></div>
+      </div>
+
+      <div class="control">
+        <div>
+          <div>Brake</div>
+          <div class="sub">Low‑level brake (active‑low)</div>
+        </div>
+        <div class="switch" id="swBrake"><i></i></div>
+      </div>
+
+      <div class="control">
+        <div>
+          <div>Reverse</div>
+          <div class="sub">Reverse direction when enabled</div>
+        </div>
+        <div class="switch" id="swRev"><i></i></div>
+      </div>
+
+      <div class="control">
+        <div style="flex:1">
+          <div>Throttle</div>
+          <div class="sub">0.8–4.2 V equivalent (UI only)</div>
+        </div>
+        <div style="min-width:260px; flex:1">
+          <input id="th" type="range" min="0" max="1000" value="0" class="range">
+          <div class="sub" style="text-align:right"><span id="thV">0.90</span> V</div>
+        </div>
+      </div>
+
+      <div class="control">
+        <div>
+          <div>3‑Speed</div>
+          <div class="sub">Select Low / Normal / High</div>
+        </div>
+        <div class="pillset">
+          <button class="pill" data-speed="L">Low</button>
+          <button class="pill active" data-speed="N">Normal</button>
+          <button class="pill" data-speed="H">High</button>
+        </div>
+      </div>
+
+      <div class="row" style="justify-content:flex-end; margin-top:8px">
+        <button id="btnSave" class="btn primary">Save UI Preset</button>
+        <button id="btnReset" class="btn ghost">Reset</button>
+      </div>
+    </div>
+
+    <!-- Telemetry (sparkline) -->
+    <div class="card span-6">
+      <h3 style="margin:0 0 6px">Telemetry</h3>
+      <div class="sub">Speed / Battery trend (simulated)</div>
+      <canvas id="chart" width="1000" height="260"></canvas>
+    </div>
+
+    <!-- Logs -->
+    <div class="card span-12">
+      <h3 style="margin:0 0 6px">Event Log</h3>
+      <div id="log" style="font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; 
+           background: rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.08);
+           padding:12px; border-radius:12px; min-height:90px; max-height:220px; overflow:auto;"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+  // ----- Dial ticks -----
+  (function buildTicks(){
+    const g=document.getElementById('ticks');
+    const cx=150, cy=140, r=120;
+    for(let i=0;i<=20;i++){
+      const a = (-Math.PI) + (i/20)*Math.PI; // -180..0 deg
+      const x1 = cx + Math.cos(a)*(r-10);
+      const y1 = cy + Math.sin(a)*(r-10);
+      const x2 = cx + Math.cos(a)*r;
+      const y2 = cy + Math.sin(a)*r;
+      const el = document.createElementNS('http://www.w3.org/2000/svg','line');
+      el.setAttribute('x1',x1); el.setAttribute('y1',y1);
+      el.setAttribute('x2',x2); el.setAttribute('y2',y2);
+      el.setAttribute('stroke', i%5===0 ? '#e8eaf7' : 'rgba(232,234,247,.5)');
+      el.setAttribute('stroke-width', i%5===0 ? 3 : 1.5);
+      g.appendChild(el);
+    }
+  })();
+
+  // ----- Elements -----
+  const needleGroup = document.getElementById('needleGroup');
+  const spd = document.getElementById('spd');
+  const batFill = document.getElementById('batFill');
+  const batV = document.getElementById('batV');
+  const batPct = document.getElementById('batPct');
+  const iph = document.getElementById('iph');
+  const temp = document.getElementById('temp');
+  const mtemp = document.getElementById('mtemp');
+  const odo = document.getElementById('odo');
+  const modeText = document.getElementById('modeText');
+  const th = document.getElementById('th');
+  const thV = document.getElementById('thV');
+  const sw = id => document.getElementById(id);
+  const log = document.getElementById('log');
+  const speedPills = [...document.querySelectorAll('.pill')];
+  const statusTag = document.getElementById('statusTag');
+
+  const state = {
+    power:false, brake:false, reverse:false, speedMode:'N', throttle:0,
+    odo:1241.6
+  };
+
+  function writeLog(txt){
+    const t = new Date().toLocaleTimeString();
+    log.innerHTML = `[${t}] ${txt}<br>` + log.innerHTML;
+  }
+
+  // ----- Switches -----
+  function bindSwitch(el, key){
+    el.addEventListener('click', ()=>{
+      el.classList.toggle('active');
+      state[key] = el.classList.contains('active');
+      writeLog(`${key.toUpperCase()} ${state[key]?'ON':'OFF'}`);
+    });
+    if(state[key]) el.classList.add('active');
+  }
+  bindSwitch(sw('swPower'), 'power');
+  bindSwitch(sw('swBrake'), 'brake');
+  bindSwitch(sw('swRev'), 'reverse');
+
+  // ----- Throttle -----
+  function updateThrottle(v){
+    state.throttle = v;
+    // Map 0..1000 -> 0.90..4.15V (UI only)
+    const volts = 0.90 + (v/1000)*(4.15-0.90);
+    thV.textContent = volts.toFixed(2);
+  }
+  th.addEventListener('input', e=> updateThrottle(+e.target.value));
+  updateThrottle(0);
+
+  // ----- Speed mode -----
+  speedPills.forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      speedPills.forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      state.speedMode = btn.dataset.speed; // L,N,H
+      modeText.textContent = state.speedMode==='L'?'Low':state.speedMode==='H'?'High':'Normal';
+      writeLog(`Speed mode → ${modeText.textContent}`);
+    });
+  });
+
+  // ----- Simulated telemetry + dial update -----
+  let vbat = 52.1, soc = 55, speed = 0;
+  let tCtrl = 38.4, tMotor = 41.2, iphase=14.3;
+  const chart = document.getElementById('chart');
+  const ctx = chart.getContext('2d');
+  const data = { speed:[], soc:[] };
+
+  function pushAndDraw(valS, valP){
+    data.speed.push(valS); if(data.speed.length>200) data.speed.shift();
+    data.soc.push(valP); if(data.soc.length>200) data.soc.shift();
+
+    ctx.clearRect(0,0,chart.width,chart.height);
+    // Grid
+    ctx.globalAlpha=.2; ctx.strokeStyle='#e8eaf7'; ctx.beginPath();
+    for(let x=0;x<chart.width;x+=100){ctx.moveTo(x,0);ctx.lineTo(x,chart.height)}
+    for(let y=0;y<chart.height;y+=65){ctx.moveTo(0,y);ctx.lineTo(chart.width,y)}
+    ctx.stroke(); ctx.globalAlpha=1;
+
+    // Speed line
+    ctx.strokeStyle='#6ee7ff'; ctx.lineWidth=2; ctx.beginPath();
+    data.speed.forEach((v,i)=>{
+      const x = (i/(200-1))*chart.width;
+      const y = chart.height - (v/60)*chart.height; // assume 0..60 km/h
+      (i?ctx.lineTo:ctx.moveTo).call(ctx,x,y);
+    }); ctx.stroke();
+
+    // SoC line
+    ctx.strokeStyle='#a78bfa'; ctx.beginPath();
+    data.soc.forEach((v,i)=>{
+      const x = (i/(200-1))*chart.width;
+      const y = chart.height - (v/100)*chart.height;
+      (i?ctx.lineTo:ctx.moveTo).call(ctx,x,y);
+    }); ctx.stroke();
+  }
+
+function setNeedle(kmh){
+    const max = 60;
+    const clamped = Math.max(0, Math.min(max, kmh));
+    // Map 0 km/h -> -90°, max km/h -> 90°
+    const deg = -90 + (clamped / max) * 180;
+    needleGroup.setAttribute('transform', `translate(150,140) rotate(${deg})`);
+    spd.textContent = kmh.toFixed(1);
+}
+
+
+  // Restore preset
+  (function restore(){
+    try{
+      const s = JSON.parse(localStorage.getItem('ebike-ui')||'{}');
+      if(s.speedMode){ state.speedMode=s.speedMode; document.querySelector(`.pill[data-speed="${s.speedMode}"]`)?.click(); }
+      if(typeof s.throttle==='number'){ th.value=s.throttle; updateThrottle(s.throttle); }
+      if(s.power){ sw('swPower').click(); }
+    }catch(e){}
+  })();
+
+  document.getElementById('btnSave').addEventListener('click', ()=>{
+    localStorage.setItem('ebike-ui', JSON.stringify({speedMode:state.speedMode, throttle:state.throttle, power:state.power}));
+    writeLog('Preset saved to localStorage');
+    statusTag.textContent = 'Preset Saved';
+    setTimeout(()=> statusTag.textContent='UI Only', 1200);
+  });
+
+  document.getElementById('btnReset').addEventListener('click', ()=>{
+    localStorage.removeItem('ebike-ui');
+    th.value=0; updateThrottle(0);
+    speedPills.forEach(b=>b.classList.remove('active'));
+    document.querySelector('.pill[data-speed="N"]').classList.add('active');
+    state.speedMode='N';
+    writeLog('Preset cleared');
+  });
+
+  // Sim loop (demo only)
+  setInterval(()=>{
+    // Simulate speed based on throttle + mode
+    const modeK = state.speedMode==='L'?0.55:(state.speedMode==='H'?1.2:1.0);
+    const target = (state.throttle/1000)*60*modeK * (state.brake?0.15:1) * (state.power?1:0);
+    speed += (target - speed)*0.15; // easing
+    setNeedle(speed);
+
+    // Battery + temps drift
+    if(state.power && speed>1){
+      soc = Math.max(0, soc - 0.01 - speed*0.0003);
+      vbat = 41 + soc/100*13; // rough model
+      tCtrl += 0.01 + speed*0.002 - (tCtrl>38?0.006:0);
+      tMotor += 0.008 + speed*0.002 - (tMotor>40?0.004:0);
+      iphase = 4 + state.throttle/1000*30;
+      state.odo += (speed/3600); // km per second
+    }
+    batPct.textContent = soc.toFixed(0);
+    batV.textContent = vbat.toFixed(1);
+    batFill.style.width = `${soc.toFixed(0)}%`;
+    temp.textContent = tCtrl.toFixed(1);
+    mtemp.textContent = tMotor.toFixed(1);
+    iph.textContent = iphase.toFixed(1);
+    odo.textContent = state.odo.toFixed(1);
+
+    pushAndDraw(speed, soc);
+  }, 100);
+</script>
+</body>
+</html>
